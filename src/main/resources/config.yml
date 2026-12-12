@@ -1,0 +1,58 @@
+# PANDA.System. Edit, then /psys reload.
+# Honest note: a server cannot switch off a mod on the player's computer. This plugin
+# (1) blocks the unfair hits the mods produce, (2) kicks repeat offenders, (3) can refuse known cheat clients.
+
+punish:
+  kick-at: 8              # kicked when the violation level (VL) reaches this
+  decay-seconds: 60       # every this many seconds each player's VL goes down by 1
+  kick-message: "<red><bold>PANDA.System</bold>\n<gray>Unfair client mod detected.\n<white>Please remove it and join again."
+  log-to-console: true
+
+alerts:
+  prefix: "<#00FF24><bold>PANDA.System</bold> <dark_gray>┃</dark_gray> "
+  format: "<white><player> <gray>failed <white><check> <gray>(<detail>) <dark_gray>[<red>VL <vl><dark_gray>] <gray>ping <ping>ms"
+
+# Extended Hitbox / reach: the hit must touch the player's REAL hitbox, close enough.
+reach:
+  enabled: true
+  max-distance: 3.35      # blocks, eye to the closest point of the target (vanilla is 3.0, this includes lag room)
+  margin: 0.25            # hitbox is made this much bigger for the check (lag room)
+  ping-margin: 0.0008     # extra margin per ms of ping (max 300ms counted)
+  cancel-hit: true        # the hit does no damage when the check fails
+
+# Auto Mace: switching to the mace and hitting in the same instant
+mace:
+  enabled: true
+  min-switch-ms: 90       # if the mace was selected less than this many ms before the hit, it is a fail
+  cancel-hit: true
+
+# Client brand (what the client says it is). Cheat clients can fake it, so this only catches careless ones.
+clients:
+  enabled: true
+  mode: blacklist          # blacklist = refuse the names below, whitelist = only allow the names below, off
+  # names are matched as "contains", lower case
+  list:
+    - meteor
+    - wurst
+    - impact
+    - aristois
+    - liquidbounce
+    - future
+    - vape
+    - rise
+    - sigma
+    - tenacity
+    - novoline
+    - lambda
+  # also refuse clients that register these plugin channels (contains, lower case)
+  channels: []
+  kick-message: "<red><bold>PANDA.System</bold>\n<gray>This client is not allowed.\n<white>Use vanilla, or Fabric with only normal mods."
+  # players whose names start with this (Bedrock via Floodgate) are never checked by the client check
+  ignore-prefix: "."
+  check-delay-ticks: 60
+
+messages:
+  no-permission: "<red>No permission."
+  reloaded: "<green>PANDA.System config reloaded."
+  alerts-on: "<green>Alerts on."
+  alerts-off: "<yellow>Alerts off."
