@@ -29,7 +29,9 @@ public final class PandaSystem extends JavaPlugin implements CommandExecutor, Ta
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        Bukkit.getPluginManager().registerEvents(new Combat(this), this);
+        Fall fall = new Fall();
+        Bukkit.getPluginManager().registerEvents(fall, this);
+        Bukkit.getPluginManager().registerEvents(new Combat(this, fall), this);
         Bukkit.getPluginManager().registerEvents(new Clients(this), this);
         var cmd = getCommand("psys");
         if (cmd != null) {
