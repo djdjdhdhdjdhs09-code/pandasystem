@@ -8,7 +8,9 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.util.Vector;
 
+import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,9 +18,14 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The server's own measure of how far a player has really fallen. A cheat can fake the fall distance the
  * client reports, but it cannot fake where the player really was: the highest point since the last real ground.
+ * It also remembers where the player was looking in the last half second (to spot an auto-aim snap).
  */
 final class Fall implements Listener {
+    private record Snap(long t, Vector dir) {
+    }
+
     private final Map<UUID, Double> peak = new ConcurrentHashMap<>();
+    private final Map<UUID, ArrayDeque<Snap>> looks = new ConcurrentHashMap<>();   // where the player looked in the last ~half second
 
     private static boolean grounded(Location l) {
         if (l.getWorld() == null) return false;
@@ -37,6 +44,7 @@ final class Fall implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         peak.remove(e.getPlayer().getUniqueId());
+        looks.remove(e.getPlayer().getUniqueId());
     }
 
     @EventHandler
@@ -51,7 +59,14 @@ final class Fall implements Listener {
         Player p = e.getPlayer();
         UUID id = p.getUniqueId();
         double y = to.getY();
-        if (e.getFrom().getY() == y && peak.containsKey(id)) return;      // only up/down moves matter
+        Location from = e.getFrom();
+        if (from.getYaw() != to.getYaw() || from.getPitch() != to.getPitch()) {
+            long now = System.currentTimeMillis();
+            ArrayDeque<Snap> q = looks.computeIfAbsent(id, k -> new ArrayDeque<>());
+            q.addLast(new Snap(now, to.getDirection()));
+            while (q.size() > 10 || (!q.isEmpty() && now - q.peekFirst().t() > 500)) q.pollFirst();
+        }
+        if (from.getY() == y && peak.containsKey(id)) return;      // only up/down moves matter
         if (resets(p) || grounded(to)) peak.put(id, y);
         else peak.merge(id, y, Math::max);
     }
@@ -64,4 +79,18 @@ final class Fall implements Listener {
         if (resets(p) || grounded(l)) return 0;
         return Math.max(0, pk - l.getY());
     }
-            }
+
+    /** the biggest turn (in degrees) of the player's view during the last windowMs milliseconds */
+    double flick(Player p, long windowMs) {
+        ArrayDeque<Snap> q = looks.get(p.getUniqueId());
+        if (q == null || q.isEmpty()) return 0;
+        long now = System.currentTimeMillis();
+        Vector cur = p.getEyeLocation().getDirection();
+        double best = 0;
+        for (Snap s : q) {
+            if (now - s.t() > windowMs) continue;
+            best = Math.max(best, Math.toDegrees(cur.angle(s.dir())));
+        }
+        return best;
+    }
+                                    }
