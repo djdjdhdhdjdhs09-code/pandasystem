@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Hit checks: reach / extended hitbox, and auto-mace (switch + hit in the same instant). */
+/** Hit checks: reach / extended hitbox, damage hack, auto-mace. A failed hit simply does nothing. */
 final class Combat implements Listener {
     private final PandaSystem pl;
     private final Map<UUID, Long> switchedAt = new ConcurrentHashMap<>();   // nanoTime when the player last picked a mace
@@ -54,11 +54,16 @@ final class Combat implements Listener {
         if (t.equals(p)) return;
         var cfg = pl.getConfig();
 
+        if (pl.blocked.contains(p.getUniqueId())) {      // refused client: its hits do nothing
+            e.setCancelled(true);
+            return;
+        }
+
         if (cfg.getBoolean("mace.enabled", true)) {
             Long at = switchedAt.get(p.getUniqueId());
             if (at != null && p.getInventory().getItemInMainHand().getType() == Material.MACE) {
                 long ms = (System.nanoTime() - at) / 1_000_000L;
-                if (ms < cfg.getLong("mace.min-switch-ms", 90)) {
+                if (ms < cfg.getLong("mace.min-switch-ms", 120)) {
                     pl.flag(p, "AutoMace", "swap " + ms + "ms", 2);
                     if (cfg.getBoolean("mace.cancel-hit", true)) {
                         e.setCancelled(true);
@@ -71,21 +76,32 @@ final class Combat implements Listener {
         if (cfg.getBoolean("reach.enabled", true)) {
             Location eye = p.getEyeLocation();
             Vector from = eye.toVector();
-            double margin = cfg.getDouble("reach.margin", 0.25) + Math.min(p.getPing(), 300) * cfg.getDouble("reach.ping-margin", 0.0008);
+            double margin = cfg.getDouble("reach.margin", 0.2) + Math.min(p.getPing(), 300) * cfg.getDouble("reach.ping-margin", 0.0008);
             BoundingBox box = t.getBoundingBox().expand(margin);
-            if (box.contains(from)) return;
-            RayTraceResult r = box.rayTrace(from, eye.getDirection(), 8.0);
-            String bad = null;
-            if (r == null) {
-                bad = "not on hitbox";
-            } else {
-                double d = from.distance(r.getHitPosition());
-                if (d > cfg.getDouble("reach.max-distance", 3.35)) bad = String.format("reach %.2f", d);
-            }
-            if (bad != null) {
-                pl.flag(p, "Reach", bad, 1);
-                if (cfg.getBoolean("reach.cancel-hit", true)) e.setCancelled(true);
+            if (!box.contains(from)) {
+                RayTraceResult r = box.rayTrace(from, eye.getDirection(), 8.0);
+                String bad = null;
+                if (r == null) {
+                    bad = "not on hitbox";
+                } else {
+                    double d = from.distance(r.getHitPosition());
+                    if (d > cfg.getDouble("reach.max-distance", 3.30)) bad = String.format("reach %.2f", d);
+                }
+                if (bad != null) {
+                    pl.flag(p, "Reach", bad, 1);
+                    if (cfg.getBoolean("reach.cancel-hit", true)) {
+                        e.setCancelled(true);
+                        return;
+                    }
+                }
             }
         }
+
+        // damage hack: one hit can never do more than this (the mace is left alone, its damage grows with the fall)
+        double cap = cfg.getDouble("damage.max-per-hit", 0);
+        if (cap > 0 && p.getInventory().getItemInMainHand().getType() != Material.MACE && e.getDamage() > cap) {
+            pl.flag(p, "Damage", String.format("%.1f", e.getDamage()), 1);
+            e.setDamage(cap);
+        }
     }
-  }
+    }
