@@ -6,11 +6,13 @@ import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.WindCharge;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
@@ -44,6 +46,19 @@ final class Combat implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         switchedAt.remove(e.getPlayer().getUniqueId());
         pl.forget(e.getPlayer().getUniqueId());
+    }
+
+    /** the auto-mace combo needs a wind charge to get high: nobody can throw one while carrying a mace */
+    @EventHandler(ignoreCancelled = true)
+    public void onWindCharge(ProjectileLaunchEvent e) {
+        if (!(e.getEntity() instanceof WindCharge)) return;
+        if (!(e.getEntity().getShooter() instanceof Player p)) return;
+        var cfg = pl.getConfig();
+        if (!cfg.getBoolean("windcharge.block-with-mace", true)) return;
+        if (p.hasPermission("pandasystem.bypass")) return;
+        if (!p.getInventory().contains(Material.MACE)) return;
+        e.setCancelled(true);
+        p.sendActionBar(PandaSystem.MM.deserialize(cfg.getString("messages.windcharge-blocked", "<red>You cannot use a wind charge while carrying a mace.")));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -107,6 +122,21 @@ final class Combat implements Listener {
             }
         }
 
+        if (mace && cfg.getBoolean("mace.aim-check", true) && fall.fall(p) >= 2.0) {
+            // auto-aim: in the air the view snaps onto the target and hits at once. A human cannot turn that far and land that exactly.
+            Location el = p.getEyeLocation();
+            Vector toTarget = t.getBoundingBox().getCenter().subtract(el.toVector());
+            if (toTarget.lengthSquared() > 0.0001) {
+                double err = Math.toDegrees(el.getDirection().angle(toTarget));
+                double turn = fall.flick(p, 250);
+                if (turn >= cfg.getDouble("mace.flick-degrees", 45) && err <= cfg.getDouble("mace.max-error", 2.5)) {
+                    pl.flag(p, "AutoAim", String.format("turn %.0f err %.1f", turn, err), 3);
+                    e.setCancelled(true);
+                    return;
+                }
+            }
+        }
+
         if (mace) {
             // mace smash: the damage must match how far the player REALLY fell (measured by the server, not the client)
             if (cfg.getBoolean("mace.fall-check", true)) {
@@ -119,6 +149,8 @@ final class Combat implements Listener {
                     e.setDamage(allowed);
                 }
             }
+            double top = cfg.getDouble("mace.max-damage", 0);      // absolute limit for one mace hit (0 = off)
+            if (top > 0 && e.getDamage() > top) e.setDamage(top);
         } else {
             // damage hack: one hit can never do more than this
             double cap = cfg.getDouble("damage.max-per-hit", 0);
@@ -128,4 +160,4 @@ final class Combat implements Listener {
             }
         }
     }
-    }
+              }
