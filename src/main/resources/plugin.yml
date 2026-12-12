@@ -1,0 +1,20 @@
+name: PANDA.System
+main: rw.pandasys.PandaSystem
+version: 1.0
+api-version: '1.21.11'
+description: "PANDA.System: blocks unfair client mods (reach/hitbox, auto-mace) and bad clients"
+commands:
+  psys:
+    description: PANDA.System admin command
+    usage: /psys <reload|alerts|info <player>>
+    aliases: [pandasystem]
+permissions:
+  pandasystem.admin:
+    description: Use /psys
+    default: op
+  pandasystem.alerts:
+    description: See cheat alerts
+    default: op
+  pandasystem.bypass:
+    description: Not checked at all
+    default: false
