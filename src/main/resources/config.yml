@@ -1,34 +1,42 @@
 # PANDA.System. Edit, then /psys reload.
 # Honest note: a server cannot switch off a mod on the player's computer. This plugin
-# (1) blocks the unfair hits the mods produce, (2) kicks repeat offenders, (3) can refuse known cheat clients.
+# makes the unfair hits of those mods do nothing, and can make refused clients harmless.
 
 punish:
-  kick-at: 8              # kicked when the violation level (VL) reaches this
+  kick-at: 0              # 0 = NEVER kick (the cheat just does not work). A number = kick at that violation level (VL)
   decay-seconds: 60       # every this many seconds each player's VL goes down by 1
   kick-message: "<red><bold>PANDA.System</bold>\n<gray>Unfair client mod detected.\n<white>Please remove it and join again."
-  log-to-console: true
+  log-to-console: false   # true = print every fail in the console (can be noisy)
 
 alerts:
+  enabled: false          # true = staff with pandasystem.alerts see a chat line (at most 1 per player per few seconds)
+  min-seconds-between: 5
   prefix: "<#00FF24><bold>PANDA.System</bold> <dark_gray>┃</dark_gray> "
   format: "<white><player> <gray>failed <white><check> <gray>(<detail>) <dark_gray>[<red>VL <vl><dark_gray>] <gray>ping <ping>ms"
 
 # Extended Hitbox / reach: the hit must touch the player's REAL hitbox, close enough.
 reach:
   enabled: true
-  max-distance: 3.35      # blocks, eye to the closest point of the target (vanilla is 3.0, this includes lag room)
-  margin: 0.25            # hitbox is made this much bigger for the check (lag room)
+  max-distance: 3.30      # blocks, eye to the closest point of the target (vanilla is 3.0, this includes lag room)
+  margin: 0.2             # hitbox is made this much bigger for the check (lag room)
   ping-margin: 0.0008     # extra margin per ms of ping (max 300ms counted)
   cancel-hit: true        # the hit does no damage when the check fails
+
+# Damage hack: one hit never does more than this (mace not counted). 0 = off.
+# A netherite sword with Sharpness V, Strength II and a crit is about 26. Raise it if a custom weapon is cut by mistake.
+damage:
+  max-per-hit: 35
 
 # Auto Mace: switching to the mace and hitting in the same instant
 mace:
   enabled: true
-  min-switch-ms: 90       # if the mace was selected less than this many ms before the hit, it is a fail
+  min-switch-ms: 120      # if the mace was selected less than this many ms before the hit, the hit does nothing
   cancel-hit: true
 
 # Client brand (what the client says it is). Cheat clients can fake it, so this only catches careless ones.
 clients:
   enabled: true
+  action: block            # block = the player stays but every hit does nothing; kick = removed
   mode: blacklist          # blacklist = refuse the names below, whitelist = only allow the names below, off
   # names are matched as "contains", lower case
   list:
