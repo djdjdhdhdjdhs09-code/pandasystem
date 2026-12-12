@@ -17,7 +17,7 @@ alerts:
 # Extended Hitbox / reach: the hit must touch the player's REAL hitbox, close enough.
 reach:
   enabled: true
-  max-distance: 3.30      # blocks, eye to the closest point of the target (vanilla is 3.0, this includes lag room)
+  max-distance: 3.0      # blocks, eye to the closest point of the target (vanilla is 3.0, this includes lag room)
   margin: 0.2             # hitbox is made this much bigger for the check (lag room)
   ping-margin: 0.0008     # extra margin per ms of ping (max 300ms counted)
   cancel-hit: true        # the hit does no damage when the check fails
