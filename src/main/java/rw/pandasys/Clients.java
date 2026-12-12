@@ -24,6 +24,15 @@ final class Clients implements Listener {
         return pre != null && !pre.isEmpty() && p.getName().startsWith(pre);
     }
 
+    /** action "block" (default): the player stays but cannot hit anything. "kick": removed from the server. */
+    private void refuse(Player p) {
+        if (pl.getConfig().getString("clients.action", "block").equalsIgnoreCase("kick")) {
+            p.kick(PandaSystem.MM.deserialize(pl.getConfig().getString("clients.kick-message", "Client not allowed.")));
+        } else {
+            pl.blocked.add(p.getUniqueId());
+        }
+    }
+
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         if (!pl.getConfig().getBoolean("clients.enabled", true)) return;
@@ -50,7 +59,7 @@ final class Clients implements Listener {
         boolean refuse = mode.equals("whitelist") ? !match : match;
         if (refuse) {
             pl.getLogger().warning(p.getName() + " refused: client brand \"" + brand + "\"");
-            p.kick(PandaSystem.MM.deserialize(pl.getConfig().getString("clients.kick-message", "Client not allowed.")));
+            refuse(p);
         }
     }
 
@@ -63,9 +72,9 @@ final class Clients implements Listener {
         for (String s : pl.getConfig().getStringList("clients.channels")) {
             if (!s.isEmpty() && ch.contains(s.toLowerCase(Locale.ROOT))) {
                 pl.getLogger().warning(p.getName() + " refused: channel " + e.getChannel());
-                Bukkit.getScheduler().runTask(pl, () -> p.kick(PandaSystem.MM.deserialize(pl.getConfig().getString("clients.kick-message", "Client not allowed."))));
+                Bukkit.getScheduler().runTask(pl, () -> refuse(p));
                 return;
             }
         }
     }
-                                              }
+    }
