@@ -22,6 +22,9 @@ public final class PandaSystem extends JavaPlugin implements CommandExecutor, Ta
     static final MiniMessage MM = MiniMessage.miniMessage();
     private final Map<UUID, Integer> vl = new ConcurrentHashMap<>();
     private final Set<UUID> alertsOff = ConcurrentHashMap.newKeySet();
+    /** players on a refused client: they can join, but every hit they make is cancelled */
+    final Set<UUID> blocked = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Long> lastAlert = new ConcurrentHashMap<>();
 
     @Override
     public void onEnable() {
@@ -45,23 +48,29 @@ public final class PandaSystem extends JavaPlugin implements CommandExecutor, Ta
         return MM.deserialize(getConfig().getString("messages." + key, key));
     }
 
-    /** a player failed a check: add VL, tell staff, kick at the limit. Main thread only. */
+    /** a player failed a check: add VL, optionally tell staff (rate limited), optionally kick. Main thread only. */
     void flag(Player p, String check, String detail, int add) {
         int now = vl.merge(p.getUniqueId(), add, Integer::sum);
-        String fmt = getConfig().getString("alerts.format", "");
-        Component line = MM.deserialize(getConfig().getString("alerts.prefix", "") + fmt,
-                Placeholder.unparsed("player", p.getName()),
-                Placeholder.unparsed("check", check),
-                Placeholder.unparsed("detail", detail),
-                Placeholder.unparsed("vl", String.valueOf(now)),
-                Placeholder.unparsed("ping", String.valueOf(p.getPing())));
-        for (Player s : Bukkit.getOnlinePlayers()) {
-            if (s.hasPermission("pandasystem.alerts") && !alertsOff.contains(s.getUniqueId())) s.sendMessage(line);
+        long t = System.currentTimeMillis();
+        if (getConfig().getBoolean("alerts.enabled", false)) {
+            Long last = lastAlert.get(p.getUniqueId());
+            if (last == null || t - last >= getConfig().getLong("alerts.min-seconds-between", 5) * 1000L) {
+                lastAlert.put(p.getUniqueId(), t);
+                Component line = MM.deserialize(getConfig().getString("alerts.prefix", "") + getConfig().getString("alerts.format", ""),
+                        Placeholder.unparsed("player", p.getName()),
+                        Placeholder.unparsed("check", check),
+                        Placeholder.unparsed("detail", detail),
+                        Placeholder.unparsed("vl", String.valueOf(now)),
+                        Placeholder.unparsed("ping", String.valueOf(p.getPing())));
+                for (Player s : Bukkit.getOnlinePlayers()) {
+                    if (s.hasPermission("pandasystem.alerts") && !alertsOff.contains(s.getUniqueId())) s.sendMessage(line);
+                }
+            }
         }
-        if (getConfig().getBoolean("punish.log-to-console", true)) {
+        if (getConfig().getBoolean("punish.log-to-console", false)) {
             getLogger().info(p.getName() + " failed " + check + " (" + detail + ") VL " + now + " ping " + p.getPing());
         }
-        int limit = getConfig().getInt("punish.kick-at", 8);
+        int limit = getConfig().getInt("punish.kick-at", 0);
         if (limit > 0 && now >= limit) {
             vl.remove(p.getUniqueId());
             p.kick(MM.deserialize(getConfig().getString("punish.kick-message", "Unfair client mod detected.")));
@@ -74,6 +83,8 @@ public final class PandaSystem extends JavaPlugin implements CommandExecutor, Ta
 
     void forget(UUID id) {
         vl.remove(id);
+        blocked.remove(id);
+        lastAlert.remove(id);
     }
 
     @Override
@@ -103,7 +114,7 @@ public final class PandaSystem extends JavaPlugin implements CommandExecutor, Ta
                     return true;
                 }
                 s.sendMessage(Component.text(t.getName() + ": client=" + t.getClientBrandName()
-                        + " ping=" + t.getPing() + "ms VL=" + vlOf(t)));
+                        + " ping=" + t.getPing() + "ms VL=" + vlOf(t) + " blocked=" + blocked.contains(t.getUniqueId())));
             }
             default -> s.sendMessage(Component.text("/psys reload | alerts | info <player>"));
         }
@@ -120,4 +131,4 @@ public final class PandaSystem extends JavaPlugin implements CommandExecutor, Ta
         }
         return out;
     }
-  }
+                                             }
