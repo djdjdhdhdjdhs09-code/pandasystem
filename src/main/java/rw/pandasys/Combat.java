@@ -101,7 +101,10 @@ final class Combat implements Listener {
         if (cfg.getBoolean("reach.enabled", true)) {
             Location eye = p.getEyeLocation();
             Vector from = eye.toVector();
-            double margin = cfg.getDouble("reach.margin", 0.2) + Math.min(p.getPing(), 300) * cfg.getDouble("reach.ping-margin", 0.0008);
+            // a mace hit must be aimed: the crosshair has to be on the target's real hitbox (a much smaller margin than for other weapons)
+            double margin = mace
+                    ? cfg.getDouble("mace.aim-margin", 0.1) + Math.min(p.getPing(), 300) * cfg.getDouble("mace.aim-ping-margin", 0.0005)
+                    : cfg.getDouble("reach.margin", 0.2) + Math.min(p.getPing(), 300) * cfg.getDouble("reach.ping-margin", 0.0008);
             BoundingBox box = t.getBoundingBox().expand(margin);
             if (!box.contains(from)) {
                 RayTraceResult r = box.rayTrace(from, eye.getDirection(), 8.0);
@@ -122,7 +125,7 @@ final class Combat implements Listener {
             }
         }
 
-        if (mace && cfg.getBoolean("mace.aim-check", true) && fall.fall(p) >= 2.0) {
+        if (mace && cfg.getBoolean("mace.aim-check", false) && fall.fall(p) >= 2.0) {
             // auto-aim: in the air the view snaps onto the target and hits at once. A human cannot turn that far and land that exactly.
             Location el = p.getEyeLocation();
             Vector toTarget = t.getBoundingBox().getCenter().subtract(el.toVector());
@@ -160,4 +163,4 @@ final class Combat implements Listener {
             }
         }
     }
-            }
+}
